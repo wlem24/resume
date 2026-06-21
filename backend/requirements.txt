@@ -1,0 +1,32 @@
+# ============================================================
+# backend/requirements.txt — Python Dependencies
+# ============================================================
+# Install with:
+#   pip install -r requirements.txt
+#
+# Start the development server from the backend/ folder:
+#   uvicorn app.main:app --reload --port 8000
+# ============================================================
+
+# Web framework + ASGI server
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+
+# Database ORM
+sqlalchemy==2.0.30
+
+# Password hashing (bcrypt algorithm)
+passlib[bcrypt]==1.7.4
+
+# JWT tokens
+python-jose[cryptography]==3.3.0
+
+# Multipart form data (required for file uploads)
+python-multipart==0.0.7
+
+# Pydantic settings (reads .env files)
+pydantic-settings==2.2.0
+
+# Pydantic with email validation support (provides EmailStr)
+# FIX: was missing — without this, EmailStr raises ImportError on fresh install
+pydantic[email]==2.13.4

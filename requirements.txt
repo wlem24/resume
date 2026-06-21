@@ -1,0 +1,30 @@
+# ============================================================
+# requirements.txt — Python Dependencies
+# ============================================================
+# Install all dependencies with:
+#   pip install -r requirements.txt
+#
+# Start the server with:
+#   uvicorn main:app --reload --port 8000
+# ============================================================
+
+# Web framework
+fastapi==0.115.0
+
+# ASGI server (runs the FastAPI app)
+uvicorn[standard]==0.32.0
+
+# Password hashing — bcrypt via passlib
+passlib[bcrypt]==1.7.4
+
+# JWT token creation and validation
+python-jose[cryptography]==3.3.0
+
+# Pydantic with EmailStr support (email validation)
+pydantic[email]==2.13.4
+
+# Settings management — reads .env files
+pydantic-settings==2.2.0
+
+# Multipart form data — required for file uploads
+python-multipart==0.0.7

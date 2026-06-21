@@ -1,0 +1,11 @@
+{
+  "name": "starter-workspace",
+  "private": true,
+  "scripts": {
+    "frontend": "cd frontend && npm install && npm run dev",
+    "backend": "cd backend && uvicorn app.main:app --reload --port 8000"
+  },
+  "dependencies": {
+    "vite": "^8.0.16"
+  }
+}
