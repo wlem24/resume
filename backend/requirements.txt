@@ -28,5 +28,13 @@ python-multipart==0.0.7
 pydantic-settings==2.2.0
 
 # Pydantic with email validation support (provides EmailStr)
-# FIX: was missing — without this, EmailStr raises ImportError on fresh install
 pydantic[email]==2.13.4
+
+# OpenAI API SDK — used by llm.py for AI resume evaluation
+openai>=1.0.0
+
+# PDF text extraction — used by pdf_utils.py
+pypdf>=3.0.0
+
+# Load .env file in llm.py (also pulled in by pydantic-settings)
+python-dotenv>=1.0.0

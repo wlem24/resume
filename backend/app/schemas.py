@@ -101,3 +101,15 @@ class JobDescriptionResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ----------------------------------------------------------
+# Evaluation Schemas
+# ----------------------------------------------------------
+
+class EvaluateResponse(BaseModel):
+    """
+    Returned by POST /evaluate/ after the AI processes the resume.
+    `result` contains the full six-section evaluation text from OpenAI.
+    """
+    result: str

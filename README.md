@@ -1,6 +1,6 @@
-# FastAPI React Starter
+# FastAPI React Starter — with AI Resume Evaluator
 
-A full-stack web application built with **FastAPI** (Python) on the backend and **React** (Vite) on the frontend. Designed as a learning project covering authentication, file uploads, and REST API design.
+A full-stack web application built with **FastAPI** (Python) and **React** (Vite). Covers JWT authentication, PDF file uploads, and AI-powered resume evaluation via the OpenAI API.
 
 ---
 
@@ -8,12 +8,12 @@ A full-stack web application built with **FastAPI** (Python) on the backend and 
 
 - **User Authentication** — Register, login, and logout with JWT tokens
 - **Password Security** — bcrypt hashing; plain-text passwords are never stored
-- **PDF File Uploads** — Upload and list PDF resumes per user
+- **PDF File Uploads** — Upload and list PDF resumes per user (stored on disk)
 - **Comments** — Post and retrieve personal comments
-- **Job Descriptions** — Save and list job descriptions for evaluation
+- **Job Descriptions** — Save and list job descriptions
+- **AI Resume Evaluation** — Upload a resume PDF + paste a job description → get a structured AI evaluation (match score, strengths, skill gaps, recommendation)
 - **Protected Routes** — All data endpoints require a valid JWT token
-- **CORS Support** — Pre-configured for React on localhost:5173
-- **Auto Logout** — Frontend automatically redirects to /login on 401 Unauthorized
+- **401 Auto-Logout** — Frontend automatically redirects to /login on 401 Unauthorized
 - **Data Isolation** — Each user only sees their own data
 
 ---
@@ -29,12 +29,13 @@ A full-stack web application built with **FastAPI** (Python) on the backend and 
 | Password hashing | passlib + bcrypt | 1.7.4 |
 | JWT tokens | python-jose | 3.3.0 |
 | Settings | pydantic-settings | 2.2.0 |
-| Schema validation | Pydantic | 2.13.4 |
+| Schema validation | Pydantic v2 | 2.13.4 |
+| AI integration | OpenAI SDK | 2.x |
+| PDF extraction | pypdf | 6.x |
 | Frontend framework | React | 18.3.1 |
 | Build tool | Vite | 5.4.0 |
 | HTTP client | Axios | 1.5.1 |
 | Routing | React Router | 6.14.2 |
-| Language | Python 3.12+ / JavaScript ES2022 | — |
 
 ---
 
@@ -43,47 +44,83 @@ A full-stack web application built with **FastAPI** (Python) on the backend and 
 ```
 starter/
 │
-├── backend/                    ← FastAPI application
+├── backend/                          ← FastAPI application
 │   ├── app/
-│   │   ├── main.py             ← App entry point, CORS, router registration
-│   │   ├── config.py           ← Settings (reads .env file)
-│   │   ├── database.py         ← SQLite engine, session factory, Base
-│   │   ├── models.py           ← SQLAlchemy ORM models (User, Upload, Comment, Job)
-│   │   ├── schemas.py          ← Pydantic request/response models
-│   │   ├── crud.py             ← Database query functions
-│   │   ├── auth_utils.py       ← JWT creation/validation, bcrypt helpers
+│   │   ├── main.py                   ← Entry point, CORS, router registration, sys.path fix
+│   │   ├── config.py                 ← Settings (reads .env)
+│   │   ├── database.py               ← SQLite engine + get_db()
+│   │   ├── models.py                 ← SQLAlchemy: User, Upload, Comment, JobDescription
+│   │   ├── schemas.py                ← Pydantic schemas (incl. EvaluateResponse)
+│   │   ├── crud.py                   ← DB query functions
+│   │   ├── auth_utils.py             ← JWT, bcrypt, get_current_user dependency
 │   │   └── routers/
-│   │       ├── __init__.py     ← Exports all routers
-│   │       ├── auth.py         ← /auth/register, /auth/login, /auth/me
-│   │       ├── uploads.py      ← /uploads/ (POST PDF, GET list)
-│   │       ├── comments.py     ← /comments/ (POST, GET list)
-│   │       └── jobs.py         ← /jobs/ (POST, GET list)
-│   ├── uploads/                ← Uploaded PDF files stored here (gitignored)
-│   ├── backend.db              ← SQLite database (gitignored, auto-created)
-│   ├── requirements.txt        ← Python dependencies
-│   ├── .env                    ← Local config (gitignored — copy from .env.example)
-│   └── .env.example            ← Template for environment variables
+│   │       ├── __init__.py           ← Re-exports all routers
+│   │       ├── auth.py               ← /auth/register, /auth/login, /auth/me
+│   │       ├── uploads.py            ← /uploads/ (PDF upload + list)
+│   │       ├── comments.py           ← /comments/ (post + list)
+│   │       ├── jobs.py               ← /jobs/ (post + list)
+│   │       └── evaluate.py           ← /evaluate/ (AI resume evaluation) ← NEW
+│   ├── llm.py                        ← OpenAI integration (evaluate_resume) ← NEW
+│   ├── pdf_utils.py                  ← PDF text extraction (extract_pdf_text) ← NEW
+│   ├── uploads/                      ← Uploaded PDF files (gitignored)
+│   ├── backend.db                    ← SQLite database (auto-created, gitignored)
+│   ├── requirements.txt              ← Python dependencies
+│   ├── .env                          ← Local secrets (gitignored — copy from .env.example)
+│   └── .env.example                  ← Template for environment variables
 │
-├── frontend/                   ← React application
+├── frontend/                         ← React application
 │   ├── src/
-│   │   ├── App.jsx             ← Root component, routing, ProtectedRoute
-│   │   ├── main.jsx            ← React entry point
-│   │   ├── index.css           ← Global styles
+│   │   ├── App.jsx                   ← Router + ProtectedRoute + Navigation
+│   │   ├── main.jsx                  ← React entry point
+│   │   ├── index.css                 ← Global styles
 │   │   ├── pages/
-│   │   │   ├── LoginPage.jsx   ← Login form
-│   │   │   ├── RegisterPage.jsx← Registration form
-│   │   │   └── DashboardPage.jsx ← Main dashboard (uploads, comments, jobs)
+│   │   │   ├── LoginPage.jsx         ← Login form
+│   │   │   ├── RegisterPage.jsx      ← Registration form
+│   │   │   ├── DashboardPage.jsx     ← File uploads, comments, job descriptions
+│   │   │   └── EvaluatorPage.jsx     ← AI Resume Evaluator page ← NEW
 │   │   └── services/
-│   │       ├── api.js          ← Axios instance, JWT interceptor, 401 auto-logout
-│   │       └── auth.js         ← register(), login(), logout(), getToken()
-│   ├── index.html              ← HTML shell
-│   ├── vite.config.js          ← Vite config, dev proxy to localhost:8000
-│   ├── package.json            ← Node dependencies
-│   ├── .env.example            ← Frontend env var template
-│   └── .gitignore
+│   │       ├── api.js                ← Axios instance, JWT interceptor, 401 auto-logout
+│   │       ├── auth.js               ← register, login, logout, getToken
+│   │       └── evaluator.js          ← evaluateResume(file, jobDesc, prompt) ← NEW
+│   ├── vite.config.js                ← Port 5173, proxy /api → localhost:8000
+│   ├── package.json
+│   └── .env.example
 │
-├── package.json                ← Workspace scripts (npm run frontend / backend)
-└── README.md                   ← This file
+├── README.md
+└── package.json                      ← Workspace scripts
+```
+
+---
+
+## Environment Variables
+
+### `backend/.env`
+
+```dotenv
+# Application
+APP_NAME=FastAPI React Starter
+
+# Security — CHANGE THIS before deploying
+# Generate: python -c "import secrets; print(secrets.token_hex(32))"
+SECRET_KEY=change-me-to-a-long-random-string
+
+# JWT token lifetime (minutes)
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+
+# OpenAI — required for /evaluate/ endpoint
+# Get your key from: https://platform.openai.com/api-keys
+OPENAI_API_KEY=sk-your-key-here
+
+# Optional: override the model (default: gpt-4o-mini)
+# OPENAI_MODEL=gpt-4o-mini
+```
+
+### `frontend/.env`
+
+```dotenv
+# Leave unset in development — Vite proxy handles routing to localhost:8000
+# Set only for production deployments:
+# VITE_API_URL=https://your-api-domain.com
 ```
 
 ---
@@ -95,127 +132,126 @@ starter/
 - **Python** 3.12 or higher
 - **Node.js** 18 or higher
 - **npm** 9 or higher
+- **OpenAI API key** (for the evaluate feature)
 
-### Clone the repository
+### Setup
 
 ```bash
+# 1. Clone the repo
 git clone <your-repo-url>
 cd starter
-```
 
----
-
-## Backend Setup
-
-```bash
-# 1. Move into the backend folder
+# 2. Backend
 cd backend
-
-# 2. Create a virtual environment
 python -m venv venv
-
-# 3. Activate it
-# Windows:
-venv\Scripts\activate
-# macOS / Linux:
-source venv/bin/activate
-
-# 4. Install dependencies
+# Windows:   venv\Scripts\activate
+# macOS/Lin: source venv/bin/activate
 pip install -r requirements.txt
 
-# 5. (Optional) Create your .env file
-copy .env.example .env      # Windows
-cp .env.example .env        # macOS/Linux
-# Then edit .env and set SECRET_KEY to a long random string
-```
+# 3. Create backend/.env
+copy .env.example .env        # Windows
+cp .env.example .env          # macOS/Linux
+# → Edit .env and set SECRET_KEY and OPENAI_API_KEY
 
----
-
-## Frontend Setup
-
-```bash
-# From the project root
-cd frontend
-
-# Install Node dependencies
+# 4. Frontend
+cd ../frontend
 npm install
 ```
 
 ---
 
-## Environment Variables
+## Running the Project
 
-### Backend — `backend/.env`
+### Option A — Two terminals
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `APP_NAME` | `FastAPI React Starter` | Shown in Swagger UI title |
-| `SECRET_KEY` | `super-secret-key-change-me` | JWT signing key — **change before deploying** |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | How long JWT tokens stay valid |
-| `DATABASE_URL` | `sqlite:///./backend.db` | Database connection string |
-
-Generate a secure key:
+**Terminal 1 — Backend (from `backend/`):**
 ```bash
-python -c "import secrets; print(secrets.token_hex(32))"
+uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend — `frontend/.env`
+**Terminal 2 — Frontend (from `frontend/`):**
+```bash
+npm run dev
+```
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `VITE_API_URL` | `/api` (proxied) | Backend URL for production deploys |
+### Option B — Workspace scripts (from project root)
 
-In development, leave `VITE_API_URL` unset — Vite proxies `/api/*` to `localhost:8000` automatically.
+```bash
+npm run backend   # starts uvicorn on port 8000
+npm run frontend  # starts Vite on port 5173
+```
 
----
-
-## Database Setup
-
-No manual setup required. SQLAlchemy creates the SQLite database automatically when the backend starts.
-
-The database file is created at: `backend/backend.db`
-
-**Tables created automatically:**
-
-| Table | Columns |
-|-------|---------|
-| `users` | id, name, email, hashed_password, role, created_at |
-| `uploads` | id, filename, original_filename, content_type, owner_id, created_at |
-| `comments` | id, text, owner_id, created_at |
-| `job_descriptions` | id, title, description, owner_id, created_at |
+Then open:
+- **App**: http://localhost:5173
+- **Swagger UI**: http://localhost:8000/docs
 
 ---
 
 ## Authentication Flow
 
 ```
-1. User registers:
-   POST /auth/register  { name, email, password }
-   → Password is hashed with bcrypt
-   → User is stored in the database
-   → Returns: { id, name, email, role }
+1. POST /auth/register  { name, email, password }
+   → Password hashed with bcrypt
+   → User stored in SQLite
+   → Returns { id, name, email, role }
 
-2. User logs in:
-   POST /auth/login  { email, password }
-   → Password is verified against bcrypt hash
-   → A JWT token is created (expires in 60 minutes)
-   → Returns: { access_token, token_type: "bearer" }
+2. POST /auth/login  { email, password }
+   → Password verified against bcrypt hash
+   → JWT token created (HS256, 60-min expiry)
+   → Returns { access_token, token_type: "bearer" }
 
-3. Frontend stores the token:
+3. Frontend stores token:
    localStorage.setItem("token", access_token)
 
-4. Authenticated requests:
-   Every API call includes:  Authorization: Bearer <token>
+4. Every API request:
+   Authorization: Bearer <token>   (attached by Axios interceptor)
 
-5. Backend validates the token:
-   get_current_user() decodes the JWT, extracts the email,
-   looks up the user in the database, and injects the user
-   object into the route handler.
+5. Backend validates token:
+   get_current_user() decodes JWT → looks up user → injects into handler
 
-6. Token expiry:
-   When a 401 is returned, the frontend automatically
-   clears the token and redirects to /login.
+6. On token expiry (401):
+   Axios response interceptor clears localStorage and redirects to /login
 ```
+
+---
+
+## OpenAI Integration
+
+### File: `backend/llm.py`
+
+```python
+evaluate_resume(job_description, resume_text, prompt="") -> str
+```
+
+- Reads `OPENAI_API_KEY` from `backend/.env` via `python-dotenv`
+- Uses model `gpt-4o-mini` by default (override with `OPENAI_MODEL`)
+- System prompt instructs the AI to return a six-section evaluation
+- Handles: missing key (ValueError), timeout, connection error, API error
+
+### AI Output Format (six sections)
+
+```
+1. Match Score (0-10)
+2. Key Strengths
+3. Skill Gaps
+4. Missing Requirements
+5. Recommendation (HIRE / MAYBE / PASS)
+6. Interview Readiness
+```
+
+---
+
+## PDF Processing
+
+### File: `backend/pdf_utils.py`
+
+```python
+extract_pdf_text(file_bytes: bytes) -> str
+```
+
+- Uses `pypdf` to extract text from all pages
+- Raises `ValueError` for: empty file, corrupted PDF, image-only PDF
+- Returns clean concatenated text ready for the OpenAI prompt
 
 ---
 
@@ -225,129 +261,97 @@ The database file is created at: `backend/backend.db`
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/` | No | Health check — confirms server is running |
+| GET | `/` | No | Health check |
 
 ### Authentication
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/auth/register` | No | Create a new user account |
-| POST | `/auth/login` | No | Log in and receive a JWT token |
-| GET | `/auth/me` | Yes | Get the current user's profile |
+| POST | `/auth/register` | No | Create account |
+| POST | `/auth/login` | No | Login → JWT |
+| GET | `/auth/me` | Yes | Current user profile |
 
 ### Uploads
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/uploads/` | Yes | Upload a PDF file (multipart/form-data) |
-| GET | `/uploads/` | Yes | List all uploads for the current user |
+| POST | `/uploads/` | Yes | Upload PDF (multipart) |
+| GET | `/uploads/` | Yes | List user's uploads |
 
 ### Comments
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/comments/` | Yes | Post a new comment |
-| GET | `/comments/` | Yes | List all comments for the current user |
+| POST | `/comments/` | Yes | Post comment |
+| GET | `/comments/` | Yes | List comments |
 
 ### Job Descriptions
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/jobs/` | Yes | Save a job description |
-| GET | `/jobs/` | Yes | List all job descriptions for the current user |
+| POST | `/jobs/` | Yes | Save job description |
+| GET | `/jobs/` | Yes | List job descriptions |
 
-**Interactive API documentation** (Swagger UI): `http://localhost:8000/docs`
+### Evaluation (NEW)
 
----
+| Method | Path | Auth | Body | Description |
+|--------|------|------|------|-------------|
+| POST | `/evaluate/` | Yes | multipart/form-data | AI resume evaluation |
 
-## Running the Project
-
-### Option A — Separate terminals (recommended)
-
-**Terminal 1 — Backend:**
-```bash
-cd backend
-# Activate your virtual environment first
-uvicorn app.main:app --reload --port 8000
+**`POST /evaluate/` request body (multipart/form-data):**
+```
+job_description  string   required  — job description text
+prompt           string   optional  — extra instructions for the AI
+resume           file     required  — PDF resume file
 ```
 
-**Terminal 2 — Frontend:**
-```bash
-cd frontend
-npm run dev
-```
-
-### Option B — From workspace root using npm scripts
-
-```bash
-# Terminal 1
-npm run backend
-
-# Terminal 2
-npm run frontend
-```
-
-Then open your browser:
-- **Frontend**: http://localhost:5173
-- **Backend / Swagger**: http://localhost:8000/docs
+**Error codes from `/evaluate/`:**
+| Code | Meaning |
+|------|---------|
+| 401 | Missing or invalid JWT token |
+| 400 | File is not a PDF, or is empty |
+| 422 | PDF could not be parsed (corrupted, image-only) |
+| 503 | OPENAI_API_KEY not configured |
+| 502 | OpenAI API error (network, timeout, quota) |
 
 ---
 
 ## Testing
 
-### Backend tests (Python)
+### Quick smoke test
 
 ```bash
-# From the project root, with venv active:
-pip install httpx        # required by FastAPI TestClient
-python -W ignore -c "
-import sys
-sys.path.insert(0, 'backend')
-from fastapi.testclient import TestClient
-from app.main import app
-client = TestClient(app)
-r = client.get('/')
-print('Status:', r.status_code, r.json())
-"
+# From project root (venv active):
+python -W ignore tests_phase7.py
 ```
 
-### Manual API testing with curl
+Expected output: `PASSED: 48 / FAILED: 0 / TOTAL: 48`
+
+### Manual curl tests
 
 **Register:**
 ```bash
 curl -X POST http://localhost:8000/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"name": "Alice", "email": "alice@example.com", "password": "mypassword"}'
+  -d '{"name":"Alice","email":"alice@example.com","password":"mypassword"}'
 ```
 
 **Login:**
 ```bash
 curl -X POST http://localhost:8000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email": "alice@example.com", "password": "mypassword"}'
+  -d '{"email":"alice@example.com","password":"mypassword"}'
+# Copy the access_token from the response
 ```
 
-**Get current user (replace TOKEN with your JWT):**
+**Evaluate Resume:**
 ```bash
-curl http://localhost:8000/auth/me \
-  -H "Authorization: Bearer TOKEN"
+curl -X POST http://localhost:8000/evaluate/ \
+  -H "Authorization: Bearer YOUR_TOKEN_HERE" \
+  -F "job_description=Senior Python Developer with 5+ years FastAPI experience" \
+  -F "prompt=Focus on backend skills" \
+  -F "resume=@/path/to/resume.pdf"
 ```
-
-**Upload a PDF:**
-```bash
-curl -X POST http://localhost:8000/uploads/ \
-  -H "Authorization: Bearer TOKEN" \
-  -F "title=My Resume" \
-  -F "file=@/path/to/resume.pdf"
-```
-
-### Swagger UI testing
-
-1. Go to `http://localhost:8000/docs`
-2. Use **POST /auth/register** to create an account
-3. Use **POST /auth/login** to get a token
-4. Click **Authorize** (top right) → enter `Bearer <your_token>`
-5. All protected endpoints now work
 
 ---
 
@@ -355,43 +359,28 @@ curl -X POST http://localhost:8000/uploads/ \
 
 | Problem | Solution |
 |---------|----------|
-| `ModuleNotFoundError: pydantic_settings` | Run `pip install -r backend/requirements.txt` |
-| `ModuleNotFoundError: email_validator` | Run `pip install pydantic[email]` |
-| `ValidationError: Extra inputs not permitted` | Upgrade to latest code — `config.py` now has `extra="ignore"` |
-| `AttributeError: 'APIRouter' has no attribute 'router'` | Fixed — `main.py` now uses routers directly |
-| `orm_mode has been renamed` warning | Fixed — schemas now use `model_config = ConfigDict(from_attributes=True)` |
-| `datetime.utcnow is deprecated` warning | Fixed — models and auth use `datetime.now(timezone.utc)` |
-| CORS error in browser | Ensure backend is on port 8000 and frontend on 5173 |
-| `asyncio.iscoroutinefunction is deprecated` | Known FastAPI 0.115.0 + Python 3.14 issue; app functions correctly |
-| Frontend shows "Unable to load dashboard" | Token may be expired — log out and log back in |
-| Database locked | Only one uvicorn process should be running; kill duplicate instances |
-| Uploaded file not found | The backend saves files to `backend/uploads/` relative to the backend folder |
+| `OPENAI_API_KEY is not configured` | Create `backend/.env` and set `OPENAI_API_KEY=sk-...` |
+| `Could not connect to OpenAI API` | Check your internet connection; verify the key has credits |
+| `No text could be extracted from the PDF` | Upload a text-based PDF (not a scanned image) |
+| `Only PDF files are accepted` | Ensure your resume is a `.pdf` file |
+| Backend crashes on startup | Run `pip install -r requirements.txt` inside `backend/` |
+| CORS errors in browser | Ensure backend runs on port 8000 and frontend on port 5173 |
+| `orm_mode` warning | Already fixed — all schemas use `from_attributes=True` |
+| `asyncio.iscoroutinefunction deprecated` | Known FastAPI 0.115 + Python 3.14 issue; app works correctly |
+| Token expired — stuck on dashboard | Fixed — 401 auto-logout redirects to /login |
+| `Extra inputs not permitted` | Fixed — `config.py` uses `extra="ignore"` |
 
 ---
 
 ## Future Improvements
 
+- [ ] Stream the OpenAI response (SSE/WebSocket) instead of waiting for full completion
+- [ ] Support DOCX resume uploads (via `python-docx`)
+- [ ] Save evaluation results to the database for history
 - [ ] Add DELETE endpoints for uploads, comments, and job descriptions
-- [ ] Add a file download endpoint (`GET /uploads/{id}/file`)
-- [ ] Replace the in-memory evaluate route with a real AI integration (e.g. Claude API)
-- [ ] Add Alembic for proper database migrations
-- [ ] Add pagination to list endpoints (`skip` / `limit` query params)
-- [ ] Add user profile update endpoint (`PATCH /auth/me`)
-- [ ] Use React Context (AuthProvider) for global auth state instead of raw localStorage
-- [ ] Add input sanitization and rate limiting
-- [ ] Write a proper pytest test suite
+- [ ] Add a file download endpoint for stored PDFs
+- [ ] Set up Alembic for proper database migrations
+- [ ] Add pagination to list endpoints
+- [ ] Add user profile update endpoint
+- [ ] Write a full pytest suite with database fixtures
 - [ ] Containerize with Docker / docker-compose
-
----
-
-## Project Notes
-
-This project was built as a learning exercise covering:
-- FastAPI application structure (routers, dependencies, middleware)
-- SQLAlchemy ORM (models, relationships, sessions)
-- JWT-based authentication flow
-- React SPA with protected routing
-- Axios HTTP client with interceptors
-- Vite development proxy configuration
-
-The `resume/` subfolder contains an earlier iteration of the project (separate git repository) — it is reference/archive code and is not part of the running application.
